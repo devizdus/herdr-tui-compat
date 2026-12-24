@@ -1,0 +1,11 @@
+{
+  "global": {
+    "ctrl-b": "mod.open:tui-compat"
+  },
+  "terminal": {
+    "ctrl-b": "mod.open:tui-compat"
+  },
+  "mod:tui-compat": {
+    "ctrl-b": "tui-compat.send-prefix"
+  }
+}

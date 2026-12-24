@@ -1,0 +1,58 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { BINDINGS, HINTS, helpRows, keyName, nextPane, resizeAction, resolveKey, tabInsets } from "../mods/tui-compat/keymap.js";
+
+const event = (key, modifiers = {}, key_char) => ({ key, modifiers, key_char });
+test("TUI defaults map to actual app commands, without bypassing confirmations", () => {
+  for (const [key, command] of Object.entries({c:"tab.new",n:"tab.next",p:"tab.prev",T:"tab.rename",X:"tab.close",v:"pane.split","-":"pane.split",x:"pane.close",z:"pane.zoom",P:"pane.rename",N:"space.new",W:"space.rename",D:"space.close",q:"window.close"})) {
+    assert.equal(resolveKey(key).command, command, key);
+    assert.equal(resolveKey(key).args.confirmed, undefined);
+  }
+  assert.deepEqual(resolveKey("9").args, { index: 9 });
+  assert.equal(resolveKey("0"), null);
+  assert.deepEqual(resolveKey("alt-3").args, { index: 3 });
+});
+test("shifted letters, punctuation and Russian layout normalize consistently", () => {
+  for (const [e, expected] of [[event("n",{shift:true}),"N"],[event("/",{shift:true}),"?"],[event("м",{},"м"),"v"],[event("т",{},"Т"),"N"],[event("и",{control:true}),"ctrl-b"],[event("tab",{shift:true}),"shift-tab"],[event("1",{alt:true}),"alt-1"],[event("/",{shift:true},"?"),"?"]]) assert.equal(keyName(e), expected);
+  assert.equal(resolveKey(keyName(event("v",{control:true}))), null);
+  assert.equal(resolveKey("left").args.direction,"left");
+});
+test("table has no duplicate keys and every listed dispatchable key resolves", () => {
+  assert.equal(new Set(BINDINGS.map(b=>b.key)).size,BINDINGS.length);
+  for (const b of BINDINGS.filter(b=>!["1–9","Alt+1–9"].includes(b.key))) assert.ok(resolveKey(b.key));
+  assert.ok(HINTS.some(([key])=>key==="?"));
+  assert.ok(resolveKey("[").note);
+  assert.ok(resolveKey("e").note);
+});
+test("resize has small/large steps, cancellation, and ignores modified text", () => {
+  assert.deepEqual(resizeAction("h"),{direction:"left",px:40});
+  assert.deepEqual(resizeAction("L"),{direction:"right",px:120});
+  assert.deepEqual(resizeAction("shift-up"),{direction:"up",px:120});
+  for (const key of ["escape","enter","q"]) assert.deepEqual(resizeAction(key),{close:true});
+  assert.equal(resizeAction("ctrl-c"),null);
+});
+test("pane cycling is restricted to the current tab and skips layout blocks", () => {
+  const list=[{pane:"p1",tab:"t1"},{pane:"other",tab:"t2"},{pane:"p2",tab:"t1"}];
+  assert.equal(nextPane(list,{tab:"t1",pane:"p1"},-1),"p2");
+  assert.equal(nextPane(list,{tab:"t1",pane:"p2"},1),"p1");
+  assert.equal(nextPane(list,{tab:"t1",pane:null},1),null);
+  assert.equal(nextPane(list,{tab:"t1",pane:"missing"},1),null);
+});
+test("hint follows fixed sidebar, panel and status; hidden and inactive nodes do not count", () => {
+  const tree={type:"row",divider:{width:1},children:[{id:"sidebar",size:{px:268}},{type:"column",children:[{size:{px:46}},{type:"row",children:[{content:{tab:"active"}},{size:{px:320},hidden:true}]},{size:{px:28}}]}]};
+  assert.deepEqual(tabInsets(tree),{left:269,right:0,bottom:28});
+  tree.children[0].hidden=true;
+  assert.deepEqual(tabInsets(tree),{left:0,right:0,bottom:28});
+  tree.children[1].children[1].children[1].hidden=false;
+  assert.equal(tabInsets(tree).right,320);
+  assert.equal(tabInsets({type:"row",children:[{}, {content:{tab:"active"}}]}),null);
+  assert.equal(tabInsets({type:"stack",active:"other",children:[{id:"tab",content:{tab:"active"}},{id:"other"}]}),null);
+});
+test("help includes current app bindings and explicit unavailable features, and filters safely", () => {
+  const native=[{section:"global",keys:"ctrl-shift-t",action:"tab.new"},{section:"terminal",keys:"ctrl-left",action:"send:\u001bb"},{section:"mod:tui-compat",keys:"ctrl-b",action:"tui-compat.send-prefix"}];
+  assert.ok(helpRows("",native).some(r=>r.key==="ctrl-shift-t"));
+  assert.equal(helpRows("send terminal",native)[0].label,"Send terminal key");
+  assert.ok(helpRows("copy mode").some(r=>r.key==="["));
+  assert.ok(helpRows("SPLIT").every(r=>r.label.toLowerCase().includes("split")));
+  assert.equal(helpRows("nothingmatches").length,0);
+});

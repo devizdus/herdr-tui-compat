@@ -1,0 +1,23 @@
+{
+  "place": "none",
+  "title": "TUI shortcuts",
+  "focusable": true,
+  "overlay": {
+    "kind": "popup",
+    "at": "top",
+    "offset": 0,
+    "width": 1,
+    "height": 1,
+    "frame": "none"
+  },
+  "palette": [
+    {
+      "title": "TUI prefix (Ctrl+B)",
+      "command": "mod.open",
+      "args": {
+        "name": "tui-compat"
+      },
+      "words": "prefix keyboard shortcuts hints"
+    }
+  ]
+}
