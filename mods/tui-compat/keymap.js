@@ -31,7 +31,7 @@ export const BINDINGS = [
   special("Spaces", "G", "New worktree", "worktree"),
   special("Spaces", "w", "Workspace picker", "picker"),
   special("Spaces", "g", "Go to space / tab / agent", "picker"),
-  special("Agents", "o", "Next agent needing attention", "attention"),
+  special("Agents", "o", "Most recent agent needing attention", "attention"),
   special("Agents", "Alt+1–9", "Select agent by number", "agent-number"),
   call("App", "b", "Toggle sidebar", "layout.toggle", { id: "sidebar" }),
   call("App", "s", "Settings", "app.settings"),
@@ -96,10 +96,17 @@ export function resizeAction(key) {
   return direction ? { direction, px: large ? 120 : 40 } : null;
 }
 
-export function hasVisibleMod(node, name) {
-  if (!node || node.hidden) return false;
-  if (node.content?.mod === name) return true;
-  return (node.children ?? []).some((child) => (node.type !== "stack" || !node.active || child.id === node.active) && hasVisibleMod(child, name));
+export function attentionTarget(agents, focus) {
+  const current = focus?.terminal ?? focus?.agent;
+  const rank = (value) => Number.isFinite(value) ? value : -1;
+  return agents
+    .filter((a) => ["blocked", "done"].includes(a.status) && a.address !== current && !a.focused)
+    .sort((a, b) => {
+      // Known state timestamps first; seq handles ties and older cores without since.
+      // Stable address ordering makes equal/unknown recency independent of layout order.
+      return rank(b.since) - rank(a.since) || rank(b.seq) - rank(a.seq)
+        || (a.address < b.address ? -1 : a.address > b.address ? 1 : 0);
+    })[0] ?? null;
 }
 
 export function tabInsets(node) {

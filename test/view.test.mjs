@@ -66,13 +66,32 @@ test("resize persists and leaves without running a terminal command",async()=>{
   assert.deepEqual(plain(t.calls),[["pane.resize",{direction:"right",px:40}],["pane.resize",{direction:"left",px:120}]]);
   t.press("enter"); assert.equal(t.dismissed.length,1);
 });
-test("powertools picker and attention are reused, stock picker remains a fallback",async()=>{
-  const t=await setup({keys:[{action:"mod.open:go-to"},{action:"mark-agents-unread.next-attention"}]});
+test("powertools picker is reused, stock picker remains a fallback",async()=>{
+  const t=await setup({keys:[{action:"mod.open:go-to"}]});
   t.press("w"); assert.deepEqual(plain(t.calls),[["mod.open",{name:"go-to"}]]);
   const fallback=await setup(); fallback.press("g"); assert.deepEqual(plain(fallback.calls),[["mod.open",{name:"picker"}]]);
-  const attention=await setup({keys:t.data.keys,layout:{content:{mod:"mark-agents-unread"}}}); attention.press("o"); assert.equal(attention.calls[0][0],"mark-agents-unread.next-attention");
-  const hidden=await setup({keys:t.data.keys,layout:{hidden:true,content:{mod:"mark-agents-unread"}},agents:[{address:"remote/t5",status:"blocked"}]});
-  hidden.press("o"); assert.deepEqual(plain(hidden.calls),[["agent.focus",{terminal:"remote/t5"}]]);
+});
+test("attention uses native recency even with powertools installed or hidden",async()=>{
+  for(const layout of [null,{content:{mod:"mark-agents-unread"}},{hidden:true,content:{mod:"mark-agents-unread"}}]) {
+    const t=await setup({keys:[{action:"mark-agents-unread.next-attention"}],layout,agents:[
+      {address:"remote/t4",status:"blocked",since:400},
+      {address:"remote/t5",status:"blocked",since:100},
+      {address:"other/t9",status:"done",since:200},
+    ]});
+    t.data.focus={terminal:"other/t9"}; // The prefix still uses its original terminal.
+    t.press("o");
+    assert.deepEqual(plain(t.calls),[["agent.focus",{terminal:"other/t9"}]]);
+    assert.deepEqual(t.dismissed,["prefix-1"]);
+    assert.equal(t.notifications.length,0);
+  }
+});
+test("attention with no other eligible agent only notifies",async()=>{
+  for(const agents of [[],[{address:"remote/t4",status:"blocked"}],[{address:"remote/t5",status:"working"}]]) {
+    const t=await setup({agents}); t.press("o");
+    assert.equal(t.calls.length,0);
+    assert.equal(t.notifications[0].title,"No other agents waiting for attention");
+    assert.deepEqual(t.dismissed,["prefix-1"]);
+  }
 });
 test("unavailable commands are honest and don't silently call a different operation",async()=>{
   const t=await setup(); t.press("[");

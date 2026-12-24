@@ -35,8 +35,12 @@ filters, never performs destructive TUI commands. Escape dismisses it.
 Native shortcuts outside prefix mode are unchanged. Mod-local Ctrl+B bindings
 such as editor bold remain more specific and deliberately shadow the prefix.
 
-w/g use powertools Go To if installed, stock picker otherwise. o reuses the
-visible unread-agent mod, otherwise selects a blocked/done agent. G opens the
+w/g use powertools Go To if installed, stock picker otherwise. o uses only native
+agents(): select another blocked/done agent by newest known since, then seq,
+then address for deterministic ties. Unknown timestamps sort after known ones.
+The original terminal and focused agents are excluded. There is no powertools
+unread-state integration; this is not the TUI's exact notification-target action.
+No eligible agent means an informational toast without moving focus. G opens the
 stock worktree dialog in the current space/folder. q closes only the window.
 R explains that configuration reloads automatically. [ and e show honest
 not-included messages. No copy toast or full copy mode is included.
@@ -73,6 +77,8 @@ makes local backups and records ownership for reversible uninstall.
 - npm test and npm run check pass.
 - A private native UI test shows bottom hints and filtered help, runs c/v/r,
   cancels unknown keys, preserves Ctrl+Tab, and forwards a literal Ctrl+B.
+- Native o chooses the newest waiting agent, excludes the current one and
+  leaves focus unchanged with no candidates, with and without powertools.
 - Installed app status has no configuration/mod errors.
 - Existing keys differ only by the three managed additions.
 - Install/uninstall preserves unrelated keys, layouts, themes and local edits.

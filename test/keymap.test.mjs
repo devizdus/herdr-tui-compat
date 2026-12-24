@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BINDINGS, HINTS, helpRows, keyName, nextPane, resizeAction, resolveKey, tabInsets } from "../mods/tui-compat/keymap.js";
+import { BINDINGS, HINTS, attentionTarget, helpRows, keyName, nextPane, resizeAction, resolveKey, tabInsets } from "../mods/tui-compat/keymap.js";
 
 const event = (key, modifiers = {}, key_char) => ({ key, modifiers, key_char });
 test("TUI defaults map to actual app commands, without bypassing confirmations", () => {
@@ -37,6 +37,44 @@ test("pane cycling is restricted to the current tab and skips layout blocks", ()
   assert.equal(nextPane(list,{tab:"t1",pane:"p2"},1),"p1");
   assert.equal(nextPane(list,{tab:"t1",pane:null},1),null);
   assert.equal(nextPane(list,{tab:"t1",pane:"missing"},1),null);
+});
+test("attention chooses the freshest native blocked/done agent without mutating its input", () => {
+  const list=Object.freeze([
+    Object.freeze({address:"local/t1",status:"blocked",since:100,seq:100}),
+    Object.freeze({address:"remote/t2",status:"done",since:200,seq:1}),
+    Object.freeze({address:"remote/t3",status:"working",since:300,seq:300}),
+    Object.freeze({address:"remote/t4",status:"idle",since:400,seq:400}),
+  ]);
+  assert.equal(attentionTarget(list,null),list[1]);
+  assert.equal(attentionTarget([...list].reverse(),null),list[1]);
+  assert.match(resolveKey("o").label,/Most recent/);
+});
+test("attention excludes the original terminal and focused agents, including agent blocks", () => {
+  const list=[
+    {address:"remote/t1",status:"blocked",since:300},
+    {address:"remote/t2",status:"done",since:200,focused:true},
+    {address:"local/t3",status:"blocked",since:100},
+  ];
+  assert.equal(attentionTarget(list,{terminal:"remote/t1"}),list[2]);
+  assert.equal(attentionTarget(list,{terminal:null,agent:"remote/t1"}),list[2]);
+  assert.equal(attentionTarget([list[0]],{terminal:"remote/t1"}),null);
+  assert.equal(attentionTarget([list[1]],null),null);
+  assert.equal(attentionTarget([],null),null);
+});
+test("attention uses seq for tied or unknown timestamps, with stable address tie-breaking", () => {
+  const list=[
+    {address:"remote/t2",status:"blocked",since:null,seq:20},
+    {address:"remote/t1",status:"done",seq:10},
+  ];
+  assert.equal(attentionTarget(list,null),list[0]);
+  list[1].since=1;
+  assert.equal(attentionTarget(list,null),list[1], "known timestamps precede unknown ones");
+  list[0].since=1;
+  assert.equal(attentionTarget(list,null),list[0]);
+  list[1].seq=20;
+  assert.equal(attentionTarget(list,null),list[1]);
+  assert.equal(attentionTarget([...list].reverse(),null),list[1]);
+  assert.equal(attentionTarget([{address:"b",status:"done",since:NaN,seq:Infinity},{address:"a",status:"blocked"}],null).address,"a");
 });
 test("hint follows fixed sidebar, panel and status; hidden and inactive nodes do not count", () => {
   const tree={type:"row",divider:{width:1},children:[{id:"sidebar",size:{px:268}},{type:"column",children:[{size:{px:46}},{type:"row",children:[{content:{tab:"active"}},{size:{px:320},hidden:true}]},{size:{px:28}}]}]};

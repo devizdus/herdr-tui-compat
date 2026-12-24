@@ -53,7 +53,7 @@ All of these follow Ctrl+B; use Shift for capital letters.
 | N / W / D | New/rename/close space |
 | G | New worktree dialog |
 | w / g | Space/tab/agent picker (powertools Go To if available, stock picker otherwise) |
-| o | Next attention target (powertools if available, blocked/done agent otherwise) |
+| o | Most recently changed blocked/done agent, excluding the current agent (native API only) |
 | b / s | Toggle sidebar / settings |
 | q | Close this window; core terminals continue running |
 | R | Explain automatic configuration reload |
@@ -69,6 +69,13 @@ native confirmations are not bypassed.
 ## Deliberate differences from the TUI
 
 - `w` uses a picker, not the TUI sidebar navigation mode.
+- `o` selects another agent with native `blocked` or `done` status, newest `since`
+  timestamp first; known timestamps precede unknown ones. `seq` breaks ties or
+  orders agents without timestamps, then address breaks remaining ties. It does
+  not read powertools unread marks or cycle through its attention queue.
+  This is not the TUI's exact notification-target action: the app's public mod
+  API does not expose notification history. With no other eligible agent it
+  shows an informational toast and leaves focus unchanged.
 - `[` (full TUI copy mode) and `e` (open scrollback in an editor) are explicitly
   marked unavailable in this first version, rather than silently mapped to different actions.
 - `q` closes the desktop window, not a TUI client; the core stays alive.

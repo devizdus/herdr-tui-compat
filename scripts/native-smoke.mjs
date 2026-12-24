@@ -24,7 +24,14 @@ writeFileSync(join(home, "shared.json"), JSON.stringify({ "frame.welcomed": "ski
 // Optional compatibility fixture: copy runtime files, never real terminals/core state.
 const sourceHome = process.env.HERDR_TUI_TEST_CONFIG;
 if (sourceHome) {
-  for (const name of ["mods", "layouts", "themes"]) if (existsSync(join(sourceHome, name))) cpSync(join(sourceHome, name), join(home, name), { recursive: true });
+  for (const name of ["mods", "layouts", "themes"]) if (existsSync(join(sourceHome, name))) {
+    cpSync(join(sourceHome, name), join(home, name), {
+      recursive: true,
+      // A deployed copy has no ownership receipt in this fresh test home.
+      // Install current source below instead of copying an unowned old version.
+      filter: (source) => resolve(source) !== resolve(sourceHome, "mods", "tui-compat"),
+    });
+  }
   cpSync(join(sourceHome, "keys.json"), join(home, "keys.json"));
 }
 install({ home });
@@ -110,6 +117,26 @@ try {
     writeFileSync(join(artifacts, "literal-output.txt"), output);
     return output.includes("KEY:02");
   }, "literal Ctrl+B passed through");
+  // No registered agents: attention must dismiss without moving focus.
+  const beforeAttention = status().tab;
+  await prefix(); key("o");
+  await until(() => overlays().length === 0, "empty attention dismissed");
+  assert.equal(status().tab, beforeAttention);
+  // Synthetic OSC reports, not real coding agents. Both remain blocked on focus.
+  const attentionFixture = "import time\nprint('\\x1b]7501;state=blocked:app=codex\\x1b\\\\',end='',flush=True)\ntime.sleep(3600)\n";
+  const agentStatus = terminal => ls().spaces.flatMap(s => s.tabs).flatMap(t => t.terminals).find(t => t.terminal === terminal)?.status;
+  const older = api("do", "tab.new", JSON.stringify({ name: "Older attention fixture", argv: ["python3", "-u", "-c", attentionFixture] }));
+  await until(() => agentStatus(older.terminal) === "blocked", "older native agent registered");
+  await sleep(250);
+  const newer = api("do", "tab.new", JSON.stringify({ name: "Newer attention fixture", argv: ["python3", "-u", "-c", attentionFixture] }));
+  await until(() => agentStatus(newer.terminal) === "blocked", "newer native agent registered");
+  api("do", "tab.select", JSON.stringify({ id: reader.tab }));
+  await until(() => status().tab === reader.tab, "plain terminal selected");
+  await prefix(); key("o");
+  await until(() => status().tab === newer.tab && overlays().length === 0, "newest attention agent selected");
+  await prefix(); key("o");
+  await until(() => status().tab === older.tab && overlays().length === 0, "current attention agent excluded");
+  shot("native-attention");
   if (sourceHome) {
     await prefix(); key("w");
     await until(() => overlays().includes("go-to"), "powertools Go To picker");
@@ -118,7 +145,7 @@ try {
   }
   const result = status(); assert.equal(result.errors.length, 0);
   writeFileSync(join(artifacts, "status.json"), JSON.stringify(result, null, 2));
-  console.log(JSON.stringify({ result: "passed", artifacts, privateHome: home, display, checks: ["bottom hint", "searchable help", "new tab", "split", "resize", "cancel", "existing hotkeys", "literal prefix"] }, null, 2));
+  console.log(JSON.stringify({ result: "passed", artifacts, privateHome: home, display, checks: ["bottom hint", "searchable help", "new tab", "split", "resize", "cancel", "existing hotkeys", "literal prefix", "empty attention", "native attention recency", "current agent excluded"] }, null, 2));
 } finally {
   try { writeFileSync(join(artifacts, "final-state.json"), JSON.stringify(status(), null, 2)); writeFileSync(join(artifacts, "final-ls.json"), JSON.stringify(ls(), null, 2)); } catch {}
   writeFileSync(join(artifacts, "app.log"), logs);

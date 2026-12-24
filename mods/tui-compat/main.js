@@ -1,7 +1,7 @@
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { agents, checking, closeOverlay, focused, keys, layout, nextCommand, notify, openOverlay, panes, props, run, settings, spaces, theme } from "herdr";
-import { HINTS, MOD, PREFIX, hasVisibleMod, helpRows, keyName, nextPane, resizeAction, resolveKey, tabInsets } from "./keymap.js";
+import { HINTS, MOD, PREFIX, attentionTarget, helpRows, keyName, nextPane, resizeAction, resolveKey, tabInsets } from "./keymap.js";
 
 export default class TuiCompat extends View {
   init(p, cx) {
@@ -87,9 +87,8 @@ export default class TuiCompat extends View {
   }
 
   special(action) {
-    const available = keys();
     if (action === "picker") {
-      const hasGoTo = available.some((k) => k.action === "mod.open:go-to");
+      const hasGoTo = keys().some((k) => k.action === "mod.open:go-to");
       run("mod.open", { name: hasGoTo ? "go-to" : "picker" });
     } else if (action === "cycle-next" || action === "cycle-prev") {
       const pane = nextPane(panes(), this.origin, action === "cycle-next" ? 1 : -1);
@@ -98,14 +97,9 @@ export default class TuiCompat extends View {
       const space = spaces().find((s) => s.id === this.origin?.space);
       if (space) openOverlay({ mod: "worktree", kind: "dialog", width: 560, height: 480, props: { space: space.id, folder: this.origin?.cwd ?? space.folder, action: "new" } });
     } else if (action === "attention") {
-      if (hasVisibleMod(layout(), "mark-agents-unread") && available.some((k) => k.action === "mark-agents-unread.next-attention")) {
-        run("mark-agents-unread.next-attention");
-      } else {
-        const list = agents().filter((a) => ["blocked", "done"].includes(a.status));
-        const next = list.find((a) => a.address !== this.origin?.terminal) ?? list[0];
-        if (next) run("agent.focus", { terminal: next.address });
-        else notify({ title: "No agents waiting for attention", timeout: 1800 });
-      }
+      const target = attentionTarget(agents(), this.origin);
+      if (target) run("agent.focus", { terminal: target.address });
+      else notify({ title: "No other agents waiting for attention", timeout: 1800 });
     } else if (action === "reload") {
       notify({ title: "Configuration reloads automatically", body: "Save keys, mods or your personal layout to apply changes.", timeout: 2500 });
     }

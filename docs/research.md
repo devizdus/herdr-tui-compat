@@ -30,9 +30,15 @@ the native key list (the latter cannot infer a mod's internal prefix table).
 
 The same binding table drives dispatch and help. Native bindings are read live
 for the help dialog. Native command confirmations remain active.
-Go To and unread-attention functionality are reused when available; the stock
-picker and agent attention states provide fallbacks. An attention mod must be
-visible, because hidden mod copies do not receive nextCommand().
+Go To is reused when available, with the stock picker as fallback. Attention
+navigation is deliberately independent of powertools: native agents() statuses,
+since and seq select the most recently changed blocked/done agent other than
+the current one. Known timestamps precede unknown ones; seq, then address,
+break ties. No unread marks or mod command receivers are involved. The previous
+optional unread-attention integration was removed after clarifying the TUI's
+open_notification_target semantics: choosing an agent by status is an explicit
+adaptation, not an exact notification-target action. The app 0.1.21 public API
+can post notifications but does not expose their history or a last-target command.
 
 Full copy mode, edit-scrollback helpers, and mouse-copy notifications are not in
 this first version. Unsupported keys are explicitly documented, not repurposed.
@@ -53,12 +59,18 @@ Xvfb display, app home, core session and user/state directories.
 
 ## Validation
 
-- Pure keymap tests, actual View code tested with stubbed host boundaries,
-  install/update/uninstall and conflict/preservation tests.
+- Pure keymap/attention-selection tests, actual View code tested with stubbed
+  host boundaries, install/update/uninstall and conflict/preservation tests.
+- Native attention selection with the unread mod present, hidden or absent is
+  covered at the View boundary; recency, current-agent exclusion and older-core
+  timestamp fallback are covered by pure tests.
 - Native `herdr-app check`.
 - Actual keyboard integration on a private X display, both stock layout and a
   copy of the user's powertools runtime: bottom hint, searchable help, create
   tab, split, resize, cancellation, native Ctrl+Tab, literal Ctrl+B.
+- Native `o` tested in both layouts with synthetic OSC 7501 reports: newest
+  blocked agent wins, the current agent is excluded, and an empty candidate
+  list leaves focus unchanged. No real coding agents are started.
 - Powertools Go To opening tested in the copied layout.
 - Screenshots reviewed; no input was synthesized on the user's display.
 - Native Wayland input was not automated; the real session's config load/status
