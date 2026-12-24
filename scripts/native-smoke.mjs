@@ -102,7 +102,14 @@ try {
   await prefix(); key("v"); await sleep(250);
   writeFileSync(join(artifacts, "split-state.json"), JSON.stringify(ls(), null, 2));
   await until(() => count("terminals") === panesBefore + 1, "split from prefix");
-  await prefix(); key("r"); key("l"); key("shift+h"); key("Escape"); await until(() => overlays().length === 0, "resize dismissed");
+  await prefix(); key("r"); key("l"); key("shift+Left");
+  shot("resize"); key("q"); await sleep(100);
+  assert.ok(overlays().includes("tui-compat"), "q must not dismiss resize");
+  key("r"); await until(() => overlays().length === 0, "resize dismissed by repeated r");
+  for (const exit of ["Return", "Escape"]) {
+    await prefix(); key("r"); key(exit);
+    await until(() => overlays().length === 0, `resize dismissed by ${exit}`);
+  }
   await prefix(); key("a"); await until(() => overlays().length === 0, "unknown key cancels");
   // Native aliases still work alongside the prefix bindings.
   const beforeNative = status().tab; key("ctrl+Tab"); await until(() => status().tab !== beforeNative, "existing Ctrl+Tab preserved");
@@ -112,6 +119,12 @@ try {
   await until(() => command(coreBin, ["read", reader.terminal, "--lines", "20"]).includes("READY"), "raw input fixture ready");
   await sleep(600); // Core READY precedes the new terminal view's first attachment.
   shot("literal-prefix-fixture");
+  await prefix(); key("r"); key("q"); key("shift+h"); key("ctrl+b"); await sleep(150);
+  assert.ok(overlays().includes("tui-compat"), "ignored resize keys must stay modal");
+  key("r"); await until(() => overlays().length === 0, "raw fixture resize dismissed by r");
+  const resizeOutput = command(coreBin, ["read", reader.terminal, "--lines", "20"]);
+  writeFileSync(join(artifacts, "resize-output.txt"), resizeOutput);
+  assert.ok(!resizeOutput.includes("KEY:"), "resize keys, including Ctrl+B, must never reach the terminal");
   await prefix(); key("ctrl+b"); await until(() => {
     const output = command(coreBin, ["read", reader.terminal, "--lines", "20"]);
     writeFileSync(join(artifacts, "literal-output.txt"), output);
@@ -145,7 +158,7 @@ try {
   }
   const result = status(); assert.equal(result.errors.length, 0);
   writeFileSync(join(artifacts, "status.json"), JSON.stringify(result, null, 2));
-  console.log(JSON.stringify({ result: "passed", artifacts, privateHome: home, display, checks: ["bottom hint", "searchable help", "new tab", "split", "resize", "cancel", "existing hotkeys", "literal prefix", "empty attention", "native attention recency", "current agent excluded"] }, null, 2));
+  console.log(JSON.stringify({ result: "passed", artifacts, privateHome: home, display, checks: ["bottom hint", "searchable help", "new tab", "split", "TUI resize exits", "modal resize without input leakage", "cancel", "existing hotkeys", "literal prefix", "empty attention", "native attention recency", "current agent excluded"] }, null, 2));
 } finally {
   try { writeFileSync(join(artifacts, "final-state.json"), JSON.stringify(status(), null, 2)); writeFileSync(join(artifacts, "final-ls.json"), JSON.stringify(ls(), null, 2)); } catch {}
   writeFileSync(join(artifacts, "app.log"), logs);

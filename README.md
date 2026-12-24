@@ -49,7 +49,7 @@ All of these follow Ctrl+B; use Shift for capital letters.
 | H J K L | Swap pane |
 | Tab / Shift+Tab | Cycle panes in the current tab |
 | x / z / P | Close/zoom/rename pane |
-| r | Resize mode: hjkl/arrows, Shift for a larger step; Esc/Enter/q ends |
+| r | Resize mode: hjkl/arrows; r/Esc/Enter ends, no Shift acceleration |
 | N / W / D | New/rename/close space |
 | G | New worktree dialog |
 | w / g | Space/tab/agent picker (powertools Go To if available, stock picker otherwise) |
@@ -63,6 +63,13 @@ All of these follow Ctrl+B; use Shift for capital letters.
 
 A normal prefix action runs once, with no repeat timer. The first key can take
 as long as needed. Resize mode persists until explicitly dismissed.
+
+Resize follows standard TUI 0.9.5 controls: `r`, Esc or Enter ends it; `q` and
+unrelated keys are ignored. Uppercase H/J/K/L do not resize; Shift+arrows take
+one normal step, not a larger one. Ctrl+B is ignored inside resize and never
+sent to the terminal there. Sizing uses the desktop app's native default
+(40 px in app 0.1.21), not an emulation of the TUI's terminal geometry.
+
 Closing panes/tabs/spaces ends their terminals, just as native app commands do;
 native confirmations are not bypassed.
 

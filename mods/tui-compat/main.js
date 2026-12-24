@@ -46,6 +46,8 @@ export default class TuiCompat extends View {
   }
 
   sendPrefix() {
+    // The mod-local Ctrl+B command must stay modal in resize, like the TUI.
+    if (this.mode === "resize") return;
     const terminal = this.origin?.terminal;
     // Explicit targeting also handles remote terminals and peek, without hc subprocesses.
     if (terminal) run("terminal.send_key", { terminal, keys: PREFIX });
@@ -64,13 +66,13 @@ export default class TuiCompat extends View {
       return;
     }
     cx.stop_propagation();
-    if (key === PREFIX) return this.sendPrefix();
     if (this.mode === "resize") {
       const action = resizeAction(key);
       if (action?.close) return this.dismiss();
       if (action) run("pane.resize", action);
       return;
     }
+    if (key === PREFIX) return this.sendPrefix();
     const binding = resolveKey(key);
     if (!binding || binding.special === "cancel") return this.dismiss();
     if (binding.special === "help") return this.showHelp();
@@ -116,7 +118,7 @@ export default class TuiCompat extends View {
     const zoom = Number(settings().zoom) || 1;
     const height = Math.max(70, viewport.height / zoom - 9 - insets.bottom);
     const hints = this.mode === "resize"
-      ? [["hjkl / arrows", "resize 40px"], ["Shift", "120px"], ["Esc / Enter / q", "done"]]
+      ? [["hjkl / arrows", "resize"], ["r / Esc / Enter", "done"]]
       : HINTS;
     return v_flex()
       .id("tui-compat-prefix")

@@ -60,11 +60,24 @@ test("prefix-question opens a separate searchable dialog, not the native incompl
   t.view.render(); t.press("x"); assert.equal(t.calls.length,0);
   t.press("escape"); assert.equal(t.dismissed.at(-1),"help-2");
 });
-test("resize persists and leaves without running a terminal command",async()=>{
-  const t=await setup(); t.press("r"); t.view.render(); t.press("l"); t.press("h",{shift:true});
+test("resize stays modal, ignores unrelated keys and never passes the prefix to a terminal",async()=>{
+  const t=await setup(); t.press("r"); t.view.render();
+  t.press("l"); t.press("up",{shift:true});
+  for(const key of ["q","c","x","?"]) t.press(key);
+  t.press("h",{shift:true}); t.press("r",{shift:true}); t.press("r",{control:true});
+  t.press("b",{control:true});
+  t.view.sendPrefix(); // The same method is used by the mod-local Ctrl+B command.
   assert.equal(t.dismissed.length,0);
-  assert.deepEqual(plain(t.calls),[["pane.resize",{direction:"right",px:40}],["pane.resize",{direction:"left",px:120}]]);
-  t.press("enter"); assert.equal(t.dismissed.length,1);
+  assert.equal(t.view.mode,"resize");
+  assert.equal(t.overlays.length,0);
+  assert.deepEqual(plain(t.calls),[["pane.resize",{direction:"right"}],["pane.resize",{direction:"up"}]]);
+});
+test("resize exits with r, Escape or Enter without leaking a command",async()=>{
+  for(const key of ["r","escape","enter"]) {
+    const t=await setup(); t.press("r"); t.press(key);
+    assert.deepEqual(t.dismissed,["prefix-1"],key);
+    assert.equal(t.calls.length,0,key);
+  }
 });
 test("powertools picker is reused, stock picker remains a fallback",async()=>{
   const t=await setup({keys:[{action:"mod.open:go-to"}]});

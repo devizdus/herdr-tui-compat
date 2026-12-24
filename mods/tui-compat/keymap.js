@@ -24,7 +24,7 @@ export const BINDINGS = [
   call("Panes", "x", "Close pane", "pane.close"),
   call("Panes", "z", "Zoom / unzoom pane", "pane.zoom"),
   call("Panes", "P", "Rename pane", "pane.rename"),
-  special("Arrange", "r", "Resize mode", "resize"),
+  special("Arrange", "r", "Resize mode (r / Esc / Enter to finish)", "resize"),
   call("Spaces", "N", "New space", "space.new"),
   call("Spaces", "W", "Rename space", "space.rename"),
   call("Spaces", "D", "Close space", "space.close"),
@@ -89,11 +89,14 @@ export function nextPane(panes, focus, by) {
 }
 
 export function resizeAction(key) {
-  if (["escape", "enter", "q"].includes(key)) return { close: true };
-  const large = /^[HJKL]$/.test(key) || key.startsWith("shift-");
-  const plain = key.replace(/^shift-/, "").toLowerCase();
-  const direction = { h: "left", j: "down", k: "up", l: "right", left: "left", down: "down", up: "up", right: "right" }[plain];
-  return direction ? { direction, px: large ? 120 : 40 } : null;
+  // Match TUI 0.9.5 key-code routing: modifiers do not accelerate arrows,
+  // uppercase letters are not hjkl, and only the unmodified resize binding exits.
+  const code = key.replace(/^(?:(?:ctrl|alt|super|fn|shift)-)+/, "");
+  if (code === "escape" || code === "enter" || key === "r") return { close: true };
+  const character = code.length === 1 && key.includes("shift-") ? code.toUpperCase() : code;
+  const direction = { h: "left", j: "down", k: "up", l: "right", left: "left", down: "down", up: "up", right: "right" }[character];
+  // Use the app's standard resize amount, just as the TUI uses its native default.
+  return direction ? { direction } : null;
 }
 
 export function attentionTarget(agents, focus) {

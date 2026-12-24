@@ -24,12 +24,18 @@ test("table has no duplicate keys and every listed dispatchable key resolves", (
   assert.ok(resolveKey("[").note);
   assert.ok(resolveKey("e").note);
 });
-test("resize has small/large steps, cancellation, and ignores modified text", () => {
-  assert.deepEqual(resizeAction("h"),{direction:"left",px:40});
-  assert.deepEqual(resizeAction("L"),{direction:"right",px:120});
-  assert.deepEqual(resizeAction("shift-up"),{direction:"up",px:120});
-  for (const key of ["escape","enter","q"]) assert.deepEqual(resizeAction(key),{close:true});
-  assert.equal(resizeAction("ctrl-c"),null);
+test("resize follows TUI directions and exit keys with no Shift acceleration", () => {
+  for (const [key,direction] of Object.entries({h:"left",j:"down",k:"up",l:"right",left:"left",down:"down",up:"up",right:"right"})) {
+    assert.deepEqual(resizeAction(key),{direction});
+  }
+  // TUI matches arrow key codes independently of modifiers, with one normal step.
+  for (const modifiers of [{shift:true},{control:true},{alt:true},{platform:true},{control:true,shift:true}]) {
+    assert.deepEqual(resizeAction(keyName(event("up",modifiers))),{direction:"up"});
+  }
+  for (const key of ["r","escape","enter","shift-enter","ctrl-escape"]) assert.deepEqual(resizeAction(key),{close:true});
+  for (const key of ["q","H","J","K","L","R","ctrl-r","alt-r","ctrl-b","ctrl-shift-h","ctrl-c"]) assert.equal(resizeAction(key),null,key);
+  assert.deepEqual(resizeAction("alt-h"),{direction:"left"});
+  assert.deepEqual(resizeAction("ctrl-h"),{direction:"left"});
 });
 test("pane cycling is restricted to the current tab and skips layout blocks", () => {
   const list=[{pane:"p1",tab:"t1"},{pane:"other",tab:"t2"},{pane:"p2",tab:"t1"}];
